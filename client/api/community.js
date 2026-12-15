@@ -23,7 +23,7 @@ async function centres(){
  return [{name:e.tags.name,lat:p.lat,lon:p.lon,url:'https://www.openstreetmap.org/'+e.type+'/'+e.id}]
  })}
 }
-module.exports=async(req,res)=>{
+export default async(req,res)=>{
  const [a,b]=await Promise.allSettled([notices(),centres()]);
  res.setHeader('Cache-Control','public, max-age=60, s-maxage=600, stale-while-revalidate=300');
  res.status(200).json({checked:new Date().toISOString(),notices:a.value??null,centres:b.value??null})
