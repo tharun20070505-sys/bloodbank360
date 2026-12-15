@@ -21,31 +21,6 @@ import api from '../../utils/api';
 
 const Home = () => {
   const navigate = useNavigate();
-  const [stats, setStats] = useState({
-    donors: '1,420+',
-    banks: '18 Verified',
-    requestsCompleted: '840+',
-    inventoryUnits: '3,890+'
-  });
-
-  useEffect(() => {
-    // Attempt fetching real statistics from backend
-    api.get('/admin/statistics')
-      .then((res) => {
-        if (res.success && res.stats) {
-          setStats({
-            donors: res.stats.totalDonors ? `${res.stats.totalDonors} Registered` : '15+ Verified',
-            banks: res.stats.verifiedBloodBanks ? `${res.stats.verifiedBloodBanks} Verified Centers` : '5 Verified Centers',
-            requestsCompleted: res.stats.completedRequests ? `${res.stats.completedRequests} Fulfilled` : '42 Completed',
-            inventoryUnits: '120+ In Reserves'
-          });
-        }
-      })
-      .catch(() => {
-        // Fallback to demo realistic metrics
-      });
-  }, []);
-
   const handleQuickSearch = (criteria) => {
     navigate('/find-blood', { state: { initialSearch: criteria } });
   };
@@ -155,55 +130,12 @@ const Home = () => {
                     <div style={{ background: 'var(--primary-100)', color: 'var(--primary-600)', width: '32px', height: '32px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <Search size={18} />
                     </div>
-                    <h3 style={{ fontSize: '1.15rem' }}>Live Blood Search Engine</h3>
+                    <h3 style={{ fontSize: '1.15rem' }}>Blood search simulation</h3>
                   </div>
                   <span className="stage-badge stage-badge-bank">Stage 1 Priority</span>
                 </div>
 
                 <SearchForm onSearch={handleQuickSearch} />
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Real-time Statistics Bar */}
-      <section style={{ background: 'white', borderBottom: '1px solid var(--slate-200)', padding: '2rem 0' }}>
-        <div className="app-container">
-          <div className="grid-4" style={{ textAlign: 'center' }}>
-            <div>
-              <div style={{ fontSize: '2.2rem', fontWeight: '800', color: 'var(--primary-600)', fontFamily: 'var(--font-heading)' }}>
-                {stats.donors}
-              </div>
-              <div style={{ fontSize: '0.9rem', color: 'var(--slate-600)', fontWeight: '500' }}>
-                Registered Voluntary Donors
-              </div>
-            </div>
-
-            <div>
-              <div style={{ fontSize: '2.2rem', fontWeight: '800', color: 'var(--accent-cyan)', fontFamily: 'var(--font-heading)' }}>
-                {stats.banks}
-              </div>
-              <div style={{ fontSize: '0.9rem', color: 'var(--slate-600)', fontWeight: '500' }}>
-                Licensed Blood Banks
-              </div>
-            </div>
-
-            <div>
-              <div style={{ fontSize: '2.2rem', fontWeight: '800', color: 'var(--medical-green)', fontFamily: 'var(--font-heading)' }}>
-                {stats.requestsCompleted}
-              </div>
-              <div style={{ fontSize: '0.9rem', color: 'var(--slate-600)', fontWeight: '500' }}>
-                Life-Saving Dispatches
-              </div>
-            </div>
-
-            <div>
-              <div style={{ fontSize: '2.2rem', fontWeight: '800', color: 'var(--slate-800)', fontFamily: 'var(--font-heading)' }}>
-                {stats.inventoryUnits}
-              </div>
-              <div style={{ fontSize: '0.9rem', color: 'var(--slate-600)', fontWeight: '500' }}>
-                Live Inventory Monitored
               </div>
             </div>
           </div>
