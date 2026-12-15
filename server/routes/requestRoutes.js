@@ -8,9 +8,9 @@ const {
   dispatchDonorRequests,
   completeRequest
 } = require('../controllers/requestController');
-const { protect } = require('../middleware/auth');
+const { protect, authorize } = require('../middleware/auth');
 
-router.post('/', protect, createRequest);
+router.post('/', protect, authorize('PATIENT','ADMIN'), createRequest);
 router.get('/my', protect, getMyRequests);
 router.get('/:id', protect, getRequestById);
 router.patch('/:id/cancel', protect, cancelRequest);

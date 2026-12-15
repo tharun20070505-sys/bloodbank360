@@ -30,7 +30,7 @@ exports.createRequest = async (req, res, next) => {
     const lng = parseFloat(longitude) || 76.9558;
 
     // Stage 1: Evaluate blood banks
-    const banks = await BloodBank.find({ isActive: true }).lean();
+    const banks = await BloodBank.find({ isActive: true, verified:true }).lean();
     const bankMatches = [];
     let sufficientBankFound = false;
 
@@ -42,7 +42,8 @@ exports.createRequest = async (req, res, next) => {
           bloodGroup
         }).lean();
 
-        const units = inventory ? inventory.unitsAvailable : 0;
+        const age=inventory?.lastUpdated ? Date.now()-new Date(inventory.lastUpdated).getTime():Infinity;
+        const units = age>=0 && age<=86400000 ? inventory.unitsAvailable : 0;
         if (units > 0) {
           bankMatches.push({
             bloodBankId: bank._id,
@@ -184,19 +185,19 @@ exports.getRequestById = async (req, res, next) => {
       .populate('requesterId', 'name email phone')
       .populate('bloodBankMatches.bloodBankId', 'name phone address email helpline operatingHours verified location')
       .populate({
-        path: 'donorMatches.donorId',
-        populate: { path: 'userId', select: 'name' }
+        path: 'donorMatches.donorId', select:'bloodGroup city available'
       });
 
     if (!bloodRequest) {
       return res.status(404).json({ success: false, message: 'Request not found' });
     }
 
+    const owner=String(bloodRequest.requesterId?._id || bloodRequest.requesterId)===String(req.user._id);
+    if(!owner && req.user.role!=='ADMIN') return res.status(403).json({success:false,message:'Request access denied'});
     // Retrieve donor responses
     const responses = await DonorResponse.find({ requestId: bloodRequest._id })
       .populate({
-        path: 'donorId',
-        populate: { path: 'userId', select: 'name phone email' }
+        path: 'donorId', select:'bloodGroup city available'
       })
       .sort({ respondedAt: -1 });
 
@@ -258,6 +259,9 @@ exports.dispatchDonorRequests = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Request not found' });
     }
 
+    if(String(bloodRequest.requesterId)!==String(req.user._id) && req.user.role!=='ADMIN') return res.status(403).json({success:false,message:'Request access denied'});
+    if(bloodRequest.fulfillmentStage!=='STAGE_2_DONOR_FALLBACK' || !['PENDING','DONOR_SEARCHING','DONOR_RESPONDED'].includes(bloodRequest.status)) return res.status(409).json({success:false,message:'Donor fallback is not active'});
+    if(!Array.isArray(donorIds) || donorIds.length<1 || donorIds.length>10 || donorIds.some(id=>!bloodRequest.donorMatches.some(m=>String(m.donorId)===String(id)))) return res.status(400).json({success:false,message:'Select up to ten matched donors'});
     bloodRequest.status = 'DONOR_SEARCHING';
     bloodRequest.fulfillmentStage = 'STAGE_2_DONOR_FALLBACK';
     await bloodRequest.save();
@@ -306,6 +310,8 @@ exports.completeRequest = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Request not found' });
     }
 
+    if(req.user.role!=='ADMIN') return res.status(403).json({success:false,message:'Completion requires authorized review'});
+    if(['COMPLETED','CANCELLED','EXPIRED'].includes(bloodRequest.status)) return res.status(409).json({success:false,message:'Request is already closed'});
     bloodRequest.status = 'COMPLETED';
     if (fulfillingEntity) {
       bloodRequest.acceptedEntity = {

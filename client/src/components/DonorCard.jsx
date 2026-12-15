@@ -2,7 +2,7 @@ import React from 'react';
 import { User, ShieldCheck, Heart, Sparkles, Navigation, Check, Clock } from 'lucide-react';
 
 const DonorCard = ({ donor, onSendRequest, onViewAIReport, isRequestSent = false, sending = false }) => {
-  const score = donor.aiCompatibilityScore || 85;
+  const score = Number.isFinite(donor.aiCompatibilityScore) ? donor.aiCompatibilityScore : null;
 
   return (
     <div className="card card-hover" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', borderLeft: '4px solid var(--medical-green)' }}>
@@ -29,7 +29,7 @@ const DonorCard = ({ donor, onSendRequest, onViewAIReport, isRequestSent = false
             </div>
             <div style={{ fontSize: '0.75rem', color: 'var(--slate-500)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}>
               <ShieldCheck size={12} color="var(--medical-green)" />
-              <span>Identity Verified • Contact Protected</span>
+              <span>Registered volunteer • Contact protected</span>
             </div>
           </div>
 
@@ -42,7 +42,7 @@ const DonorCard = ({ donor, onSendRequest, onViewAIReport, isRequestSent = false
             padding: '0.3rem 0.65rem',
             borderRadius: 'var(--radius-md)'
           }}>
-            📍 {donor.distanceKm || '3.2'} km
+            📍 {Number.isFinite(donor.distanceKm) ? `${donor.distanceKm} km` : 'Distance unknown'}
           </span>
         </div>
 
@@ -73,7 +73,7 @@ const DonorCard = ({ donor, onSendRequest, onViewAIReport, isRequestSent = false
             gap: '4px'
           }}>
             <Sparkles size={14} />
-            <span>{score}% AI Match</span>
+            <span>{score===null?'Rank unavailable':`${score}/100 coordination score`}</span>
           </span>
 
           <span className="badge badge-success">
@@ -92,8 +92,8 @@ const DonorCard = ({ donor, onSendRequest, onViewAIReport, isRequestSent = false
           lineHeight: '1.45',
           marginBottom: '1rem'
         }}>
-          <strong>🤖 AI Clinical Match Insight:</strong><br />
-          {donor.aiRationale || `${donor.matchGrade || 'Compatible Candidate'}: Located within rapid transit radius. Voluntary donor meets donation interval.`}
+          <strong>🤖 Coordination information (not clinical clearance):</strong><br />
+          {donor.aiRationale || 'No ranking explanation provided. Authorized blood bank screening is required.'}
         </div>
 
         {/* Health Screening Interval Status */}

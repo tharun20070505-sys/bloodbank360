@@ -79,6 +79,7 @@ const App = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       <Navbar />
+      <aside role="note" style={{padding:'12px 20px',background:'#fff5df',color:'#713b00',textAlign:'center',fontWeight:600}}>Simulation / prototype only. Do not enter real patient data or rely on sample inventory, donor scores or dispatches for medical decisions. Contact an authorized blood centre for actual availability and screening.</aside>
       <main style={{ flex: 1 }}>
         <Routes>
           {/* Public Routes */}

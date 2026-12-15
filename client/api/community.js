@@ -40,11 +40,12 @@ async function centres(host){
  })}
 }
 export default async(req,res)=>{
+ if(req.method!=='GET'){res.setHeader('Allow','GET');return res.status(405).json({message:'Method not allowed'})}
  const [a,b,c]=await Promise.allSettled([notices(),Promise.any(['overpass-api.de','overpass.kumi.systems'].map(centres)),directory()]);
  if(c.status==='rejected'){
   const e=c.reason
   console.warn('Directory query failed',e?.name,e?.code,e?.cause?.code,e?.reason?.type,Array.from(e?.reason?.servers?.values?.()||[],s=>s.error?.cause?.code||s.error?.name))
  }
- res.setHeader('Cache-Control',c.value==null?'no-store':'public, max-age=60, s-maxage=600, stale-while-revalidate=300');
+ res.setHeader('Cache-Control',[a,b,c].some(x=>x.status==='rejected'||x.value==null)?'no-store':'public, max-age=60, s-maxage=600');
  res.status(200).json({checked:new Date().toISOString(),directory:c.value??null,notices:a.value??null,centres:b.value??null})
 }

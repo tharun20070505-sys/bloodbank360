@@ -3,7 +3,7 @@ import { Building2, MapPin, Phone, Clock, ShieldCheck, CheckCircle, AlertCircle,
 
 const BloodBankCard = ({ item, onRequest, onViewMap }) => {
   const bank = item.bloodBank || item;
-  const isSufficient = item.sufficientForRequest !== false;
+  const isSufficient = item.sufficientForRequest === true && bank.verified === true;
   const units = item.availableUnits !== undefined ? item.availableUnits : bank.totalUnits;
 
   return (
@@ -17,7 +17,7 @@ const BloodBankCard = ({ item, onRequest, onViewMap }) => {
               <h3 style={{ fontSize: '1.15rem' }}>{bank.name}</h3>
             </div>
             <div style={{ fontSize: '0.8rem', color: 'var(--slate-500)', marginTop: '2px' }}>
-              Reg: {bank.registrationNumber || 'BB-TN-CBE-VERIFIED'}
+              Reg: {bank.registrationNumber || 'Not provided'}
             </div>
           </div>
           {bank.distanceKm !== undefined && (
@@ -52,11 +52,12 @@ const BloodBankCard = ({ item, onRequest, onViewMap }) => {
             {isSufficient ? <CheckCircle size={16} /> : <AlertCircle size={16} />}
             <span>
               {item.bloodGroup ? `${item.bloodGroup}: ` : ''}
-              {units !== undefined ? `${units} Units Available` : 'Stock Active'}
+              {units !== undefined ? `${units} reported units — confirm with centre` : 'Stock unknown'}
             </span>
           </div>
         </div>
 
+        {item.lastUpdated && <p style={{fontSize:'0.8rem'}}>Stock record updated: {new Date(item.lastUpdated).toLocaleString()}</p>}
         {/* Location & Details */}
         <div style={{ fontSize: '0.86rem', color: 'var(--slate-600)', display: 'flex', flexDirection: 'column', gap: '0.45rem', marginBottom: '1.25rem' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px' }}>
@@ -65,11 +66,11 @@ const BloodBankCard = ({ item, onRequest, onViewMap }) => {
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <Clock size={15} color="var(--slate-400)" />
-            <span>{bank.operatingHours || '24/7 Emergency Transfusion Desk'}</span>
+            <span>{bank.operatingHours || 'Hours not confirmed'}</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <Phone size={15} color="var(--primary-600)" />
-            <strong style={{ color: 'var(--slate-800)' }}>{bank.phone || bank.helpline || '1800-425-4422'}</strong>
+            <strong style={{ color: 'var(--slate-800)' }}>{bank.phone || bank.helpline || 'Contact not provided'}</strong>
           </div>
         </div>
       </div>

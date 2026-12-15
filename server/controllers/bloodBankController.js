@@ -191,6 +191,7 @@ exports.getIncomingRequests = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Blood Bank not found' });
     }
 
+    if(String(bank.userId)!==String(req.user._id) && req.user.role!=='ADMIN') return res.status(403).json({success:false,message:'Request access denied'});
     // Find requests where this bank is in bloodBankMatches
     const requests = await BloodRequest.find({
       'bloodBankMatches.bloodBankId': bank._id,

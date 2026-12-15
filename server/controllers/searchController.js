@@ -13,7 +13,7 @@ const findBloodBanksWithinRadius = async (lng, lat, radiusKm) => {
 
   try {
     const banks = await BloodBank.find({
-      isActive: true,
+      isActive: true, verified: true,
       location: {
         $geoWithin: {
           $centerSphere: [[lng, lat], radiusInRadians]
@@ -27,7 +27,7 @@ const findBloodBanksWithinRadius = async (lng, lat, radiusKm) => {
     }).sort((a, b) => a.distanceKm - b.distanceKm);
   } catch (err) {
     // Fallback: in case 2dsphere index is still building, query all active and filter
-    const allBanks = await BloodBank.find({ isActive: true }).lean();
+    const allBanks = await BloodBank.find({ isActive: true, verified: true }).lean();
     return allBanks
       .map((bank) => {
         const dist = aiMatchingService.calculateHaversineDistance([lng, lat], bank.location.coordinates);
@@ -98,10 +98,10 @@ exports.searchBlood = async (req, res, next) => {
     }
     const bloodGroup = rawBloodGroup.replace(/ /g, '+').trim();
 
-    const lat = parseFloat(latitude) || 11.0168; // Default Coimbatore / center
-    const lng = parseFloat(longitude) || 76.9558;
-    const requiredUnits = parseInt(units, 10) || 1;
-    const searchRadius = parseFloat(radius) || 15;
+    const lat = Number(latitude), lng = Number(longitude), requiredUnits = Number(units), searchRadius = Number(radius);
+    if (!Object.hasOwn(aiMatchingService.COMPATIBILITY_RULES,bloodGroup) || latitude==null || longitude==null || latitude==='' || longitude==='' || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat)>90 || Math.abs(lng)>180 || !Number.isInteger(requiredUnits) || requiredUnits<1 || requiredUnits>15 || !Number.isFinite(searchRadius) || searchRadius<1 || searchRadius>60) {
+      return res.status(400).json({success:false,message:'Provide a valid blood group, coordinates, unit count and radius (1–60 km).'});
+    }
     const isEmergency = emergency === 'true' || emergency === true;
 
     // ==========================================
@@ -118,7 +118,8 @@ exports.searchBlood = async (req, res, next) => {
         bloodGroup: bloodGroup
       }).lean();
 
-      const availableUnits = inventory ? inventory.unitsAvailable : 0;
+      const fresh = inventory?.lastUpdated && new Date(inventory.lastUpdated).getTime() <= Date.now() && Date.now()-new Date(inventory.lastUpdated).getTime() <= 24*60*60*1000;
+      const availableUnits = fresh ? inventory.unitsAvailable : 0;
       totalAvailableUnitsInRadius += availableUnits;
 
       if (availableUnits > 0) {
@@ -138,6 +139,7 @@ exports.searchBlood = async (req, res, next) => {
           },
           bloodGroup,
           availableUnits,
+          lastUpdated: inventory.lastUpdated,
           sufficientForRequest: availableUnits >= requiredUnits,
           distanceKm: bank.distanceKm,
           status: availableUnits >= requiredUnits ? 'SUFFICIENT_STOCK' : 'PARTIAL_STOCK'
@@ -185,7 +187,7 @@ exports.searchBlood = async (req, res, next) => {
 
       return {
         _id: donor._id,
-        pseudoName: `Donor #${donor._id.toString().slice(-4).toUpperCase()} (${donor.userId?.name ? donor.userId.name.split(' ')[0] : 'Voluntary'})`,
+        pseudoName: `Donor #${donor._id.toString().slice(-4).toUpperCase()}`,
         bloodGroup: donor.bloodGroup,
         isExactMatch: donor.isExactMatch,
         distanceKm: donor.distanceKm,
@@ -200,7 +202,7 @@ exports.searchBlood = async (req, res, next) => {
           coordinates: approxCoords
         },
         donationCount: donor.donationCount || 0,
-        badges: donor.badges || ['Verified Donor']
+        badges: []
       };
     });
 
@@ -227,8 +229,9 @@ exports.searchBlood = async (req, res, next) => {
 // @access  Public
 exports.searchBloodBanks = async (req, res, next) => {
   try {
+    const {latitude,longitude,radius}=req.query;
     const rawBloodGroup = req.query.bloodGroup;
-    const bloodGroup = rawBloodGroup ? rawBloodGroup.trim().replace(/ /g, '+') : null;
+    const bloodGroup = typeof rawBloodGroup==='string' ? rawBloodGroup.trim().replace(/ /g, '+') : null;
     const lat = parseFloat(latitude) || 11.0168;
     const lng = parseFloat(longitude) || 76.9558;
     const searchRadius = parseFloat(radius) || 25;
@@ -266,8 +269,10 @@ exports.searchDonors = async (req, res, next) => {
   try {
     const { bloodGroup, city } = req.query;
     let query = { available: true };
+    if (typeof bloodGroup==='string') query.bloodGroup = bloodGroup;
+    if (typeof city==='string' && city.length<=100) query.city = { $regex: city.replace(/[.*+?^${}()|[\]\\]/g, '\\let query = { available: true };
     if (bloodGroup) query.bloodGroup = bloodGroup;
-    if (city) query.city = new RegExp(city, 'i');
+    if (city) query.city = new RegExp(city, 'i');'), $options:'i' };
 
     const donors = await Donor.find(query)
       .select('bloodGroup city state available preferredRadius donationCount badges')

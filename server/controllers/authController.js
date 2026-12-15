@@ -16,6 +16,7 @@ exports.register = async (req, res, next) => {
   try {
     const { name, email, password, phone, role, additionalData } = req.body;
 
+    if(role && !['PATIENT','DONOR','BLOOD_BANK'].includes(role)) return res.status(403).json({success:false,message:'This role cannot self-register.'});
     const userExists = await User.findOne({ email });
     if (userExists) {
       return res.status(400).json({ success: false, message: 'User already exists with this email' });

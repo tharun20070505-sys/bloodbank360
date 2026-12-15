@@ -51,7 +51,9 @@ body:has(.bb)>div[style*="maroon"]{display:none}
 export default function Community(){
  const [data,set]=useState(null),[busy,wait]=useState(true),[q,search]=useState(''),[pos,locate]=useState(null),[msg,say]=useState('')
  const watch=useRef(null)
- function stop(){if(watch.current!=null)navigator.geolocation.clearWatch(watch.current);watch.current=null;locate(null);say('')}
+ const [group,setGroup]=useState(''),[range,setRange]=useState(60)
+ const [locActive,setLocActive]=useState(false)
+ function stop(){if(watch.current!=null)navigator.geolocation.clearWatch(watch.current);watch.current=null;setLocActive(false);locate(null);say('')}
  async function refresh(){
  wait(true)
  try{const res=await fetch('/api/community',{signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error();const d=await res.json();if(!d.checked)throw Error();set(d)}
@@ -61,10 +63,10 @@ export default function Community(){
  function track(){
  if(watch.current!=null)return stop()
  if(!navigator.geolocation)return say('Location unavailable. Search by name instead.')
- say('Waiting for location permission…')
+ setLocActive(true);say('Waiting for location permission…')
  watch.current=navigator.geolocation.watchPosition(p=>{locate(p.coords);say('Distances update as you move. Straight-line estimates only.')},()=>{stop();say('Location unavailable. Search by name instead.')},{timeout:15000,maximumAge:30000})
  }
- const places=[...(data?.directory||[]),...(data?.centres?.items||[]),...fixed].filter((x,i,a)=>a.findIndex(y=>y.url===x.url)===i).filter(x=>(x.name+' '+(x.area||'')).toLowerCase().includes(q.trim().toLowerCase())).map(x=>({...x,km:pos&&x.lat?distance(pos,x):Infinity})).sort((a,b)=>a.km-b.km)
+ const places=[...(data?.directory||[]).map(x=>({...x,source:'Reviewed directory'})),...(data?.centres?.items||[]).map(x=>({...x,source:'Community map · unverified'})),...fixed.map(x=>({...x,source:'Hospital website link'}))].filter((x,i,a)=>a.findIndex(y=>y.url===x.url)===i).filter(x=>(x.name+' '+(x.area||'')).toLowerCase().includes(q.trim().toLowerCase())).map(x=>({...x,km:pos&&Number.isFinite(x.lat)&&Number.isFinite(x.lon)?distance(pos,x):Infinity})).filter(x=>!Number.isFinite(x.km)||x.km<=range).sort((a,b)=>a.km-b.km)
  const date=s=>new Date(s).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})+' IST'
  return <div className="bb"><style>{css}</style><div className="bbwrap">
  <nav><Link to="/" className="brand"><Droplet fill="currentColor"/>BloodBank<span>360</span></Link><div className="flex toplinks"><a href="#centres">Centres</a><a href="#camps">Camps</a><Link to="/demo">Explore demo <ArrowRight/></Link></div><a href="tel:1910" className="pill"><Phone/>Blood info · 1910</a></nav>
@@ -80,12 +82,14 @@ export default function Community(){
  <h1>Find a centre.<br/>Check blood stock.</h1>
  <p>Search local blood centres here. Check availability on India’s e‑RaktKosh portal and call the centre to confirm before travelling.</p>
  <a className="action" href={stock}>Check stock on e‑RaktKosh <ArrowUpRight/></a><a className="white" href="#centres">Browse centres ↓</a></div>
+ <div className="panel" style={{marginTop:20}} role="note"><h3>Important: confirm before you travel</h3><p>This independent student project is a directory, not an emergency service. Stock and donor eligibility must be confirmed by an authorized blood centre. In a medical emergency, contact your treating hospital or local emergency services immediately. Do not delay treatment while searching.</p><label htmlFor="requiredGroup" style={{fontWeight:600}}>Blood group to check on the official portal</label><div className="flex"><select id="requiredGroup" value={group} onChange={e=>setGroup(e.target.value)} style={{padding:10,border:'1px solid #ded7d8',borderRadius:8}}><option value="">Select prescribed group</option>{['A+','A-','B+','B-','AB+','AB-','O+','O-'].map(g=><option key={g}>{g}</option>)}</select><a href={stock}>Open official stock checker <ArrowUpRight/></a></div>{group&&<p role="status">Select {group} and the component prescribed by your hospital on e-RaktKosh. Availability is not checked by this website.</p>}</div>
  <div className="bbgrid"><section className="panel" id="centres">
  <div className="flex"><h2>Blood centres</h2><button disabled={busy} onClick={refresh}><RefreshCw/>{busy?'Checking…':'Refresh'}</button></div>
  <p>Directory only. No live inventory or donor information is displayed.</p>
  <label className="field"><Search/><input aria-label="Search by centre or area" placeholder="Search by centre or area" value={q} onChange={e=>search(e.target.value)}/></label>
- {data?.centres?.items?.length>0?<><button onClick={track}><LocateFixed/>{watch.current!=null?'Stop location':'Sort mapped centres by distance'}</button><p aria-live="polite">{msg||'Your position stays on this device.'}</p></>:!busy&&<p>Map listings are unavailable. Use the centre links below.</p>}
- <p role="status">{places.length} {places.length===1?"centre":"centres"} {q?"matching your search":"in the directory"}</p>{places.map(x=><div key={x.url} className="line"><div className="rowTitle"><Building2/><h3>{x.name}</h3></div><p>{x.verifiedAt && <span>Reviewed {date(x.verifiedAt)} · </span>}{x.area||'Community map listing'}{Number.isFinite(x.km)&&' · '+x.km.toFixed(1)+' km'}</p><a href={x.url}>{x.area?'Hospital website':'OpenStreetMap'} <ArrowUpRight/></a>　<a href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(x.lat?x.lat+','+x.lon:x.name+' Coimbatore')}>Map <MapPin/></a></div>)}
+ {data?.centres?.items?.length>0?<><button onClick={track}><LocateFixed/>{locActive?'Stop location':'Sort mapped centres by distance'}</button><p aria-live="polite">{msg||'Your position stays on this device.'}</p></>:!busy&&<p>Map listings are unavailable. Use the centre links below.</p>}
+ {pos&&<div><label htmlFor="range">Maximum mapped distance: {range} km</label><select id="range" value={range} onChange={e=>setRange(Number(e.target.value))} style={{marginLeft:8,padding:8}}>{[5,15,30,60].map(k=><option key={k} value={k}>{k} km</option>)}</select><p>Centres without map coordinates remain listed separately as distance unknown. Distances are straight-line estimates, not travel times.</p></div>}
+ <p role="status">{places.length} {places.length===1?"centre":"centres"} {q?"matching your search":"in the directory"}</p>{places.map(x=><div key={x.url} className="line"><div className="rowTitle"><Building2/><h3>{x.name}</h3></div><p>{x.verifiedAt && <span>Reviewed {date(x.verifiedAt)} · </span>}{x.area||'Community map listing'} · {x.source}{Number.isFinite(x.km)?' · '+x.km.toFixed(1)+' km':pos?' · Distance unknown':''}</p><a href={x.url}>{x.source==='Community map · unverified'?'OpenStreetMap':'Centre website'} <ArrowUpRight/></a>　<a href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(x.lat?x.lat+','+x.lon:x.name+' Coimbatore')}>Map <MapPin/></a></div>)}
  {!places.length&&<p>No matches. <button onClick={()=>search('')}>Clear search</button></p>}
  </section><div className="stack"><section id="camps" className="panel"><div className="rowTitle"><CalendarDays/><h2>Donation camps</h2></div>
  <p>Coimbatore district announcements. Dates are tentative. Confirm with the organiser.</p>
@@ -94,6 +98,6 @@ export default function Community(){
  <section className="panel"><h2>Data sources</h2><div className="line" aria-live="polite">{[["District notices",data?.notices],["Centre database",data?.directory],["Map listings",data?.centres]].map(([label,value])=><div key={label} className="flex" style={{paddingBottom:10,fontSize:14}}><strong>{label}</strong><span style={{background:value?"#def6ed":"#f3efeb",color:value?"#155943":"#574a44",padding:"3px 10px",borderRadius:20}}>{busy?"Checking":value?"Loaded":"Unavailable"}</span></div>)}</div><p aria-live="polite">{data?.centres?'Map data · '+date(data.centres.asOf||data.checked):''}</p>
  {data?.notices&&<p>District notices checked {date(data.checked)}</p>}
  <p>Public feeds refresh every 10 minutes while this page is visible. Map entries are community maintained and may be incomplete.</p>
- <p>Built-in hospital links reviewed 15 Dec 2026</p><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors ↗</a><br/><a href="https://coimbatore.nic.in/helpline/">District helpline directory ↗</a></section></div></div>
- <div className="note">BloodBank 360 is an independent student project. It cannot reserve blood or dispatch emergency help. <Link to="/demo">View the simulated workflow →</Link></div></div></div>
+ <p>Built-in hospital links are reference links, not evidence of partnership or live stock. No patient or donor records are shown.</p><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors ↗</a><br/><a href="https://coimbatore.nic.in/helpline/">District helpline directory ↗</a></section></div></div>
+ <section className="panel" style={{marginTop:22}}><h2>Project validation</h2><p>Prototype and public directory stage. Hospital adoption, successful transfusions, and search-time improvements have not been independently measured. The project is seeking authorized healthcare partners for controlled validation.</p><a href="https://github.com/tharun20070505-sys/bloodbank360">Source code and project evidence <ArrowUpRight/></a></section><div className="note">BloodBank 360 is an independent student project. It cannot reserve blood or dispatch emergency help. <Link to="/demo">View the simulated workflow →</Link></div></div></div>
 }
