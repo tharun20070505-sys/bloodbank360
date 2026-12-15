@@ -1,5 +1,6 @@
 import React from 'react';
-import { Routes, Route } from 'react-router-dom';
+import Community from './Community';
+import { Routes, Route, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -73,13 +74,15 @@ import BloodCompatibilityMatrixPage from './pages/shared/BloodCompatibilityMatri
 import QuickDonorRegistrationPage from './pages/shared/QuickDonorRegistrationPage';
 
 const App = () => {
+  const { pathname } = useLocation();
+  if(pathname === '/' || pathname === '/directory') return <Community/>;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       <Navbar />
       <main style={{ flex: 1 }}>
         <Routes>
           {/* Public Routes */}
-          <Route path="/" element={<Home />} />
+          <Route path="/demo" element={<Home />} />
           <Route path="/find-blood" element={<FindBlood />} />
           <Route path="/search-results/banks" element={<BloodBanksFound />} />
           <Route path="/search-results/donors" element={<FallbackDonors />} />
