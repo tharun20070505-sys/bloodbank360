@@ -2,7 +2,7 @@ import {MongoClient} from 'mongodb'
 let client
 async function directory(){
  const uri=process.env.MONGO_URI
- if(!uri)return null
+ if(!uri){console.warn('Directory config missing');return null}
  client??=new MongoClient(uri,{maxPoolSize:3,serverSelectionTimeoutMS:3500,connectTimeoutMS:3000,socketTimeoutMS:4000})
  const rows=await client.db('bloodbank360').collection('public_centres').find(
  {published:true,district:'Coimbatore',verifiedAt:{$lte:new Date(),$gte:new Date(Date.now()-90*86400000)}},
@@ -41,6 +41,10 @@ async function centres(host){
 }
 export default async(req,res)=>{
  const [a,b,c]=await Promise.allSettled([notices(),Promise.any(['overpass-api.de','overpass.kumi.systems'].map(centres)),directory()]);
- res.setHeader('Cache-Control','public, max-age=60, s-maxage=600, stale-while-revalidate=300');
+ if(c.status==='rejected'){
+  const e=c.reason
+  console.warn('Directory query failed',e?.name,e?.code,e?.cause?.code,e?.reason?.type,Array.from(e?.reason?.servers?.values?.()||[],s=>s.error?.cause?.code||s.error?.name))
+ }
+ res.setHeader('Cache-Control',c.value==null?'no-store':'public, max-age=60, s-maxage=600, stale-while-revalidate=300');
  res.status(200).json({checked:new Date().toISOString(),directory:c.value??null,notices:a.value??null,centres:b.value??null})
 }
