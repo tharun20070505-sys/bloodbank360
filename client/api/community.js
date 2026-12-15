@@ -1,3 +1,19 @@
+import {MongoClient} from 'mongodb'
+let client
+async function directory(){
+ const uri=process.env.MONGO_URI
+ if(!uri)return null
+ client??=new MongoClient(uri,{maxPoolSize:3,serverSelectionTimeoutMS:3500,connectTimeoutMS:3000,socketTimeoutMS:4000})
+ const rows=await client.db('bloodbank360').collection('public_centres').find(
+ {published:true,district:'Coimbatore',verifiedAt:{$lte:new Date(),$gte:new Date(Date.now()-90*86400000)}},
+ {projection:{_id:0,name:1,area:1,url:1,verifiedAt:1},maxTimeMS:2000}
+ ).sort({verifiedAt:-1}).limit(100).toArray()
+ return rows.flatMap(({name,area,url,verifiedAt})=>{
+  if(typeof name!=='string'||typeof area!=='string'||!name.trim()||!area.trim()||typeof url!=='string'||!(verifiedAt instanceof Date))return []
+  try{const u=new URL(url);if(u.protocol!=='https:'||u.username||u.password)return []}catch{return []}
+  return [{name:name.slice(0,100),area:area.slice(0,100),url,verifiedAt}]
+ })
+}
 const district='https://coimbatore.nic.in/notice_category/announcements/';
 async function notices(){
  const res=await fetch(district,{signal:AbortSignal.timeout(6500)});
@@ -24,7 +40,7 @@ async function centres(host){
  })}
 }
 export default async(req,res)=>{
- const [a,b]=await Promise.allSettled([notices(),Promise.any(['overpass-api.de','overpass.kumi.systems'].map(centres))]);
+ const [a,b,c]=await Promise.allSettled([notices(),Promise.any(['overpass-api.de','overpass.kumi.systems'].map(centres)),directory()]);
  res.setHeader('Cache-Control','public, max-age=60, s-maxage=600, stale-while-revalidate=300');
- res.status(200).json({checked:new Date().toISOString(),notices:a.value??null,centres:b.value??null})
+ res.status(200).json({checked:new Date().toISOString(),directory:c.value??null,notices:a.value??null,centres:b.value??null})
 }

@@ -64,7 +64,7 @@ export default function Community(){
  say('Waiting for location permission…')
  watch.current=navigator.geolocation.watchPosition(p=>{locate(p.coords);say('Distances update as you move. Straight-line estimates only.')},()=>{stop();say('Location unavailable. Search by name instead.')},{timeout:15000,maximumAge:30000})
  }
- const places=[...(data?.centres?.items||[]),...fixed].filter(x=>(x.name+' '+(x.area||'')).toLowerCase().includes(q.trim().toLowerCase())).map(x=>({...x,km:pos&&x.lat?distance(pos,x):Infinity})).sort((a,b)=>a.km-b.km)
+ const places=[...(data?.directory||[]),...(data?.centres?.items||[]),...fixed].filter((x,i,a)=>a.findIndex(y=>y.url===x.url)===i).filter(x=>(x.name+' '+(x.area||'')).toLowerCase().includes(q.trim().toLowerCase())).map(x=>({...x,km:pos&&x.lat?distance(pos,x):Infinity})).sort((a,b)=>a.km-b.km)
  const date=s=>new Date(s).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})+' IST'
  return <div className="bb"><style>{css}</style><div className="bbwrap">
  <nav><Link to="/" className="brand"><Droplet fill="currentColor"/>BloodBank<span>360</span></Link><div className="flex toplinks"><a href="#centres">Centres</a><a href="#camps">Camps</a><Link to="/demo">Explore demo <ArrowRight/></Link></div><a href="tel:1910" className="pill"><Phone/>Blood info · 1910</a></nav>
@@ -84,16 +84,16 @@ export default function Community(){
  <div className="flex"><h2>Blood centres</h2><button disabled={busy} onClick={refresh}><RefreshCw/>{busy?'Checking…':'Refresh'}</button></div>
  <p>Directory only. No live inventory or donor information is displayed.</p>
  <label className="field"><Search/><input aria-label="Search by centre or area" placeholder="Search by centre or area" value={q} onChange={e=>search(e.target.value)}/></label>
- {data?.centres?.items?.length>0?<><button onClick={track}><LocateFixed/>{watch.current!=null?'Stop location':'Sort mapped centres by distance'}</button><p aria-live="polite">{msg||'Your position stays on this device.'}</p></>:!busy&&<p>Map listings unavailable. Showing hospital sources only.</p>}
- {places.map(x=><div key={x.url} className="line"><div className="rowTitle"><Building2/><h3>{x.name}</h3></div><p>{x.area||'Community map listing'}{Number.isFinite(x.km)&&' · '+x.km.toFixed(1)+' km'}</p><a href={x.url}>{x.area?'Hospital website':'OpenStreetMap'} <ArrowUpRight/></a>　<a href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(x.lat?x.lat+','+x.lon:x.name+' Coimbatore')}>Map <MapPin/></a></div>)}
+ {data?.centres?.items?.length>0?<><button onClick={track}><LocateFixed/>{watch.current!=null?'Stop location':'Sort mapped centres by distance'}</button><p aria-live="polite">{msg||'Your position stays on this device.'}</p></>:!busy&&<p>Map listings are unavailable. Use the centre links below.</p>}
+ <p role="status">{places.length} {places.length===1?"centre":"centres"} {q?"matching your search":"in the directory"}</p>{places.map(x=><div key={x.url} className="line"><div className="rowTitle"><Building2/><h3>{x.name}</h3></div><p>{x.verifiedAt && <span>Reviewed {date(x.verifiedAt)} · </span>}{x.area||'Community map listing'}{Number.isFinite(x.km)&&' · '+x.km.toFixed(1)+' km'}</p><a href={x.url}>{x.area?'Hospital website':'OpenStreetMap'} <ArrowUpRight/></a>　<a href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(x.lat?x.lat+','+x.lon:x.name+' Coimbatore')}>Map <MapPin/></a></div>)}
  {!places.length&&<p>No matches. <button onClick={()=>search('')}>Clear search</button></p>}
  </section><div className="stack"><section id="camps" className="panel"><div className="rowTitle"><CalendarDays/><h2>Donation camps</h2></div>
  <p>Coimbatore district announcements. Dates are tentative. Confirm with the organiser.</p>
  {data?.notices?.length?data.notices.map(n=><a key={n.title} href={n.url}>{n.title}<ArrowUpRight/></a>):<p>{busy?'Checking district notices…':data?.notices?'No matching notice found.':'District feed unavailable.'}</p>}
  <div className="line"><a href={district}>District announcements <ArrowUpRight/></a></div></section>
- <section className="panel"><h2>Data sources</h2><p aria-live="polite">{data?.centres?'Map data · '+date(data.centres.asOf||data.checked):'Map feed unavailable'}</p>
+ <section className="panel"><h2>Data sources</h2><div className="line" aria-live="polite">{[["District notices",data?.notices],["Centre database",data?.directory],["Map listings",data?.centres]].map(([label,value])=><div key={label} className="flex" style={{paddingBottom:10,fontSize:14}}><strong>{label}</strong><span style={{background:value?"#def6ed":"#f3efeb",color:value?"#155943":"#574a44",padding:"3px 10px",borderRadius:20}}>{busy?"Checking":value?"Loaded":"Unavailable"}</span></div>)}</div><p aria-live="polite">{data?.centres?'Map data · '+date(data.centres.asOf||data.checked):''}</p>
  {data?.notices&&<p>District notices checked {date(data.checked)}</p>}
  <p>Public feeds refresh every 10 minutes while this page is visible. Map entries are community maintained and may be incomplete.</p>
- <p>Hospital links reviewed 15 Dec 2026</p><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors ↗</a><br/><a href="https://coimbatore.nic.in/helpline/">District helpline directory ↗</a></section></div></div>
+ <p>Built-in hospital links reviewed 15 Dec 2026</p><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors ↗</a><br/><a href="https://coimbatore.nic.in/helpline/">District helpline directory ↗</a></section></div></div>
  <div className="note">BloodBank 360 is an independent student project. It cannot reserve blood or dispatch emergency help. <Link to="/demo">View the simulated workflow →</Link></div></div></div>
 }
