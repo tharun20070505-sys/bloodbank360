@@ -269,10 +269,8 @@ exports.searchDonors = async (req, res, next) => {
   try {
     const { bloodGroup, city } = req.query;
     let query = { available: true };
-    if (typeof bloodGroup==='string') query.bloodGroup = bloodGroup;
-    if (typeof city==='string' && city.length<=100) query.city = { $regex: city.replace(/[.*+?^${}()|[\]\\]/g, '\\let query = { available: true };
-    if (bloodGroup) query.bloodGroup = bloodGroup;
-    if (city) query.city = new RegExp(city, 'i');'), $options:'i' };
+    if (typeof bloodGroup === 'string') query.bloodGroup = bloodGroup;
+    if (typeof city === 'string' && city.length <= 100) query.city = city;
 
     const donors = await Donor.find(query)
       .select('bloodGroup city state available preferredRadius donationCount badges')
